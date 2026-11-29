@@ -40,4 +40,4 @@ Si esta política cambia, se publicará la nueva versión en esta misma página 
 ## Contacto
 
 Técnica Edificatoria S.L.
-Para cualquier consulta sobre privacidad, escríbenos a: [CORREO DE CONTACTO]
+Para cualquier consulta sobre privacidad, escríbenos a: soporte@chages.es

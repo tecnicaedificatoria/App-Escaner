@@ -45,7 +45,7 @@ PDF_CHAGES es una aplicación de Técnica Edificatoria S.L., de la familia de ap
 
 ## Datos de contacto
 
-- Correo: [CORREO DE CONTACTO] (obligatorio)
+- Correo: soporte@chages.es (obligatorio)
 - Sitio web: opcional
 - Política de privacidad (URL): https://github.com/tecnicaedificatoria/App-Escaner/blob/main/PRIVACY.md
 
