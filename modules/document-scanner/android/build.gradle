@@ -17,4 +17,6 @@ android {
 dependencies {
   // Google ML Kit Document Scanner (viene con Google Play services, no aumenta el tamaño de la app).
   implementation "com.google.android.gms:play-services-mlkit-document-scanner:16.0.0"
+  // FileProvider, para compartir varios PDF a la vez.
+  implementation "androidx.core:core:1.13.1"
 }

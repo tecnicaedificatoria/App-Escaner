@@ -1,7 +1,12 @@
 package expo.modules.documentscanner
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.Intent
+import android.net.Uri
 import android.util.Log
+import androidx.core.content.FileProvider
+import java.io.File
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -57,6 +62,37 @@ class DocumentScannerModule : Module() {
       } catch (error: Throwable) {
         finishWithError("Error al iniciar el escáner", error)
       }
+    }
+
+    // Comparte uno o varios archivos a la vez (expo-sharing solo admite uno).
+    // Usa el FileProvider que ya declara expo-sharing, que cubre la carpeta privada de la app.
+    AsyncFunction("shareFilesAsync") { fileUris: List<String>, mimeType: String, title: String? ->
+      val activity = appContext.currentActivity
+        ?: throw IllegalStateException("La app no está en primer plano.")
+      if (fileUris.isEmpty()) return@AsyncFunction
+
+      val authority = activity.packageName + ".SharingFileProvider"
+      val contentUris = ArrayList<Uri>(fileUris.map { uri ->
+        val path = Uri.parse(uri).path ?: throw IllegalArgumentException("Ruta no válida: $uri")
+        FileProvider.getUriForFile(activity, authority, File(path))
+      })
+
+      val intent = Intent(
+        if (contentUris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE
+      ).apply {
+        type = mimeType
+        if (contentUris.size == 1) {
+          putExtra(Intent.EXTRA_STREAM, contentUris[0])
+        } else {
+          putParcelableArrayListExtra(Intent.EXTRA_STREAM, contentUris)
+        }
+        // ClipData hace que el permiso de lectura llegue a la app elegida en el menú de compartir.
+        clipData = ClipData.newUri(activity.contentResolver, "PDF", contentUris[0]).also { clip ->
+          contentUris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+        }
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      activity.startActivity(Intent.createChooser(intent, title))
     }
 
     OnActivityResult { _, payload ->

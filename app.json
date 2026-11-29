@@ -4,6 +4,10 @@
     "name": "PDF_CHAGES",
     "slug": "app-escaner",
     "version": "1.0.0",
+    "runtimeVersion": "1",
+    "updates": {
+      "url": "https://u.expo.dev/50a7cbd9-9958-48cf-8f94-97f4ea7e5ee8"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

@@ -18,9 +18,19 @@ type Props = {
   folderName?: string;
   onPress: () => void;
   onLongPress?: () => void;
+  /** Si se pasa, se muestra a la izquierda un círculo para seleccionar el documento. */
+  onToggleSelect?: () => void;
+  selected?: boolean;
 };
 
-export function DocumentRow({ doc, folderName, onPress, onLongPress }: Props) {
+export function DocumentRow({
+  doc,
+  folderName,
+  onPress,
+  onLongPress,
+  onToggleSelect,
+  selected = false,
+}: Props) {
   const theme = useTheme();
   const details = [
     `${doc.pages.length} ${doc.pages.length === 1 ? 'página' : 'páginas'}`,
@@ -34,9 +44,26 @@ export function DocumentRow({ doc, folderName, onPress, onLongPress }: Props) {
       onLongPress={onLongPress}
       style={({ pressed }) => [
         styles.row,
-        { backgroundColor: theme.card, borderColor: theme.border },
+        { backgroundColor: theme.card, borderColor: selected ? theme.primary : theme.border },
+        selected && styles.rowSelected,
         pressed && { opacity: 0.7 },
       ]}>
+      {onToggleSelect && (
+        <Pressable
+          onPress={onToggleSelect}
+          hitSlop={12}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: selected }}
+          accessibilityLabel={`Seleccionar ${doc.name}`}
+          style={[
+            styles.check,
+            selected
+              ? { backgroundColor: theme.primary, borderColor: theme.primary }
+              : { borderColor: theme.muted },
+          ]}>
+          {selected && <Text style={[styles.checkMark, { color: theme.onPrimary }]}>✓</Text>}
+        </Pressable>
+      )}
       {doc.pages[0] ? (
         <Image
           source={{ uri: pageUri(doc, doc.pages[0]) }}
@@ -71,4 +98,14 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 4 },
   name: { fontSize: 16, fontWeight: '600' },
   meta: { fontSize: 13 },
+  rowSelected: { borderWidth: 2, padding: 11 },
+  check: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkMark: { fontSize: 15, fontWeight: '700', lineHeight: 18 },
 });
