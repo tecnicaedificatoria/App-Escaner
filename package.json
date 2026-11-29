@@ -34,7 +34,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "compilar-app-play": "npx eas-cli@latest build --profile production --platform android --auto-submit"
   },
   "private": true
 }
