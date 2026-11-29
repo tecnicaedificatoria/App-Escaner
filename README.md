@@ -71,7 +71,7 @@ Antes hace falta:
 - **Apple Developer Program** (99 USD al año). Cada versión pasa por la revisión de Apple.
 - Una **política de privacidad** publicada en una URL, e iconos y capturas para las fichas de las tiendas.
 
-Identificador de la app en ambas tiendas: `com.tecnicaedificatoria.escaner` (está en `app.json`).
+Identificador de la app en ambas tiendas: `com.tecnicaedificatoria.pdfchages` (está en `app.json`).
 
 ## Comprobaciones
 

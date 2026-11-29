@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.tecnicaedificatoria.escaner",
+      "bundleIdentifier": "com.tecnicaedificatoria.pdfchages",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -22,7 +22,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.tecnicaedificatoria.escaner"
+      "package": "com.tecnicaedificatoria.pdfchages"
     },
     "plugins": [
       "expo-router",
