@@ -5,13 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../../components/Button';
 import { DocumentRow } from '../../components/DocumentRow';
-import { FolderPicker } from '../../components/FolderPicker';
 import { NameDialog } from '../../components/NameDialog';
-import { listDocuments, moveDocument, type ScannedDocument } from '../../lib/documents';
+import { SelectionFooter } from '../../components/SelectionFooter';
+import { selectionHeaderOptions } from '../../components/SelectionHeader';
+import { listDocuments, type ScannedDocument } from '../../lib/documents';
 import { showFolderOptions } from '../../lib/folderActions';
 import { getFolder, renameFolder, type Folder } from '../../lib/folders';
 import { useTheme } from '../../lib/theme';
 import { useScan } from '../../lib/useScan';
+import { useSelection } from '../../lib/useSelection';
 
 export default function FolderScreen() {
   const theme = useTheme();
@@ -19,8 +21,8 @@ export default function FolderScreen() {
   const [folder, setFolder] = useState<Folder | null>(() => getFolder(id));
   const [documents, setDocuments] = useState<ScannedDocument[]>([]);
   const [renaming, setRenaming] = useState(false);
-  const [moving, setMoving] = useState<ScannedDocument | null>(null);
   const { scanning, scan } = useScan(id);
+  const selection = useSelection();
 
   const reload = useCallback(() => {
     setFolder(getFolder(id));
@@ -38,24 +40,33 @@ export default function FolderScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['bottom']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      edges={['bottom']}>
       <Stack.Screen
-        options={{
-          title: folder.name,
-          headerRight: () => (
-            <Pressable
-              onPress={() =>
-                showFolderOptions(folder, {
-                  onRename: () => setRenaming(true),
-                  onDeleted: () => router.back(),
-                })
+        options={
+          selection.isSelecting
+            ? selectionHeaderOptions(theme, selection.selected.length, {
+                onSelectAll: () => selection.setSelected(documents.map((doc) => doc.id)),
+                onCancel: selection.clear,
+              })
+            : {
+                title: folder.name,
+                headerRight: () => (
+                  <Pressable
+                    onPress={() =>
+                      showFolderOptions(folder, {
+                        onRename: () => setRenaming(true),
+                        onDeleted: () => router.back(),
+                      })
+                    }
+                    hitSlop={12}
+                    accessibilityRole="button">
+                    <Text style={{ color: theme.primary, fontSize: 16 }}>Opciones</Text>
+                  </Pressable>
+                ),
               }
-              hitSlop={12}
-              accessibilityRole="button">
-              <Text style={{ color: theme.primary, fontSize: 16 }}>Opciones</Text>
-            </Pressable>
-          ),
-        }}
+        }
       />
       <FlatList
         data={documents}
@@ -63,20 +74,40 @@ export default function FolderScreen() {
         contentContainerStyle={documents.length === 0 ? styles.emptyContainer : styles.list}
         ListEmptyComponent={
           <Text style={[styles.emptyText, { color: theme.muted }]}>
-            Esta carpeta está vacía. Escanea aquí o mueve documentos manteniéndolos pulsados.
+            Esta carpeta está vacía. Escanea aquí o mueve documentos seleccionándolos (mantenlos
+            pulsados).
           </Text>
         }
         renderItem={({ item }) => (
           <DocumentRow
             doc={item}
-            onPress={() => router.push({ pathname: '/document/[id]', params: { id: item.id } })}
-            onLongPress={() => setMoving(item)}
+            selecting={selection.isSelecting}
+            selected={selection.selected.includes(item.id)}
+            onPress={() =>
+              selection.isSelecting
+                ? selection.toggle(item.id)
+                : router.push({
+                    pathname: '/document/[id]',
+                    params: { id: item.id },
+                  })
+            }
+            onLongPress={() => selection.toggle(item.id)}
           />
         )}
       />
-      <View style={[styles.footer, { borderColor: theme.border, backgroundColor: theme.card }]}>
-        <Button title="Escanear aquí" onPress={scan} loading={scanning} />
-      </View>
+      {selection.isSelecting ? (
+        <SelectionFooter
+          docs={documents.filter((doc) => selection.selected.includes(doc.id))}
+          onMoved={() => {
+            selection.clear();
+            reload();
+          }}
+        />
+      ) : (
+        <View style={[styles.footer, { borderColor: theme.border, backgroundColor: theme.card }]}>
+          <Button title="Escanear aquí" onPress={scan} loading={scanning} />
+        </View>
+      )}
 
       <NameDialog
         visible={renaming}
@@ -86,16 +117,6 @@ export default function FolderScreen() {
         onConfirm={(name) => {
           renameFolder(folder.id, name);
           setRenaming(false);
-          reload();
-        }}
-      />
-      <FolderPicker
-        visible={moving !== null}
-        currentFolderId={moving?.folderId ?? null}
-        onClose={() => setMoving(null)}
-        onSelect={(folderId) => {
-          if (moving) moveDocument(moving, folderId);
-          setMoving(null);
           reload();
         }}
       />
@@ -109,5 +130,9 @@ const styles = StyleSheet.create({
   list: { padding: 16, gap: 12 },
   emptyContainer: { flexGrow: 1, justifyContent: 'center', padding: 32 },
   emptyText: { fontSize: 15, textAlign: 'center', lineHeight: 21 },
-  footer: { flexDirection: 'row', padding: 16, borderTopWidth: StyleSheet.hairlineWidth },
+  footer: {
+    flexDirection: 'row',
+    padding: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
 });

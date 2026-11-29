@@ -1,6 +1,7 @@
 import { File } from 'expo-file-system';
 import { printToFileAsync } from 'expo-print';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
+import { Platform } from 'react-native';
 
 import { compressPage } from './images';
 import { documentDirectory, pageUri, type ScannedDocument } from './documents';
@@ -70,13 +71,43 @@ export async function exportPdf(doc: ScannedDocument): Promise<File> {
 
 /** Genera el PDF y abre el menú de compartir del sistema. */
 export async function sharePdf(doc: ScannedDocument): Promise<void> {
+  await sharePdfs([doc]);
+}
+
+/**
+ * Genera el PDF de cada documento y los comparte todos a la vez en un solo menú del sistema.
+ * `onProgress(hechos, total)` se llama al terminar cada PDF.
+ */
+export async function sharePdfs(
+  docs: ScannedDocument[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<void> {
+  const withPages = docs.filter((doc) => doc.pages.length > 0);
+  if (withPages.length === 0) throw new Error('Los documentos elegidos no tienen páginas.');
+
+  const pdfs: File[] = [];
+  for (const doc of withPages) {
+    pdfs.push(await exportPdf(doc));
+    onProgress?.(pdfs.length, withPages.length);
+  }
+  const title = withPages.length === 1 ? withPages[0].name : `${withPages.length} documentos`;
+
+  if (Platform.OS === 'android') {
+    // Módulo propio: expo-sharing no puede enviar varios archivos en un solo menú.
+    const { default: NativeModule } = await import('../../modules/document-scanner');
+    await NativeModule.shareFilesAsync(
+      pdfs.map((pdf) => pdf.uri),
+      'application/pdf',
+      title,
+    );
+    return;
+  }
+
+  // iPhone: expo-sharing comparte de uno en uno.
   if (!(await isAvailableAsync())) {
     throw new Error('Compartir no está disponible en este dispositivo.');
   }
-  const pdf = await exportPdf(doc);
-  await shareAsync(pdf.uri, {
-    mimeType: 'application/pdf',
-    UTI: 'com.adobe.pdf',
-    dialogTitle: doc.name,
-  });
+  for (const pdf of pdfs) {
+    await shareAsync(pdf.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title });
+  }
 }

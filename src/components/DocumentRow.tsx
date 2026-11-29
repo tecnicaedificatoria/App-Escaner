@@ -18,9 +18,19 @@ type Props = {
   folderName?: string;
   onPress: () => void;
   onLongPress?: () => void;
+  /** En modo selección se muestra una casilla a la derecha. */
+  selecting?: boolean;
+  selected?: boolean;
 };
 
-export function DocumentRow({ doc, folderName, onPress, onLongPress }: Props) {
+export function DocumentRow({
+  doc,
+  folderName,
+  onPress,
+  onLongPress,
+  selecting = false,
+  selected = false,
+}: Props) {
   const theme = useTheme();
   const details = [
     `${doc.pages.length} ${doc.pages.length === 1 ? 'página' : 'páginas'}`,
@@ -32,9 +42,11 @@ export function DocumentRow({ doc, folderName, onPress, onLongPress }: Props) {
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
+      accessibilityState={selecting ? { checked: selected } : undefined}
       style={({ pressed }) => [
         styles.row,
-        { backgroundColor: theme.card, borderColor: theme.border },
+        { backgroundColor: theme.card, borderColor: selected ? theme.primary : theme.border },
+        selected && styles.rowSelected,
         pressed && { opacity: 0.7 },
       ]}>
       {doc.pages[0] ? (
@@ -54,6 +66,17 @@ export function DocumentRow({ doc, folderName, onPress, onLongPress }: Props) {
           {details.join(' · ')}
         </Text>
       </View>
+      {selecting && (
+        <View
+          style={[
+            styles.check,
+            selected
+              ? { backgroundColor: theme.primary, borderColor: theme.primary }
+              : { borderColor: theme.muted },
+          ]}>
+          {selected && <Text style={[styles.checkMark, { color: theme.onPrimary }]}>✓</Text>}
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -71,4 +94,14 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 4 },
   name: { fontSize: 16, fontWeight: '600' },
   meta: { fontSize: 13 },
+  rowSelected: { borderWidth: 2, padding: 11 },
+  check: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkMark: { fontSize: 15, fontWeight: '700', lineHeight: 18 },
 });
