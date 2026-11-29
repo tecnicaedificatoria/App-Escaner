@@ -9,6 +9,7 @@ import { FolderRow } from '../components/FolderRow';
 import { NameDialog } from '../components/NameDialog';
 import { SelectionFooter } from '../components/SelectionFooter';
 import { selectionHeaderOptions } from '../components/SelectionHeader';
+import { VersionLabel } from '../components/VersionLabel';
 import { listDocuments, type ScannedDocument } from '../lib/documents';
 import { showFolderOptions } from '../lib/folderActions';
 import { createFolder, listFolders, renameFolder, type Folder } from '../lib/folders';
@@ -199,6 +200,9 @@ export default function DocumentsScreen() {
           <Button title="Escanear" onPress={scan} loading={scanning} />
         </View>
       )}
+      <View style={{ backgroundColor: theme.card }}>
+        <VersionLabel />
+      </View>
 
       <NameDialog
         visible={newFolderOpen}
