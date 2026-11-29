@@ -16,6 +16,8 @@ Los dos detectan los bordes, recortan, corrigen la perspectiva y permiten escane
 - Renombrar, añadir páginas, reordenarlas (subir o bajar) y quitar páginas.
 - Exportar a PDF (una página A4 por imagen) y compartirlo por correo, WhatsApp, Drive, etc.
 - Eliminar documentos.
+- Carpetas (un nivel) para organizar: crear, renombrar, eliminar (los documentos pasan a «Sin carpeta»), escanear directamente en una carpeta y mover documentos manteniéndolos pulsados.
+- Buscador por nombre en todas las carpetas (sin distinguir mayúsculas ni acentos).
 
 Todo se guarda en la carpeta privada de la app. No hay servidor ni cuentas.
 
@@ -24,7 +26,9 @@ Todo se guarda en la carpeta privada de la app. No hay servidor ni cuentas.
 ```
 src/app/_layout.tsx        Navegación (Expo Router)
 src/app/index.tsx          Pantalla «Mis documentos»
+src/app/folder/[id].tsx    Pantalla de una carpeta
 src/app/document/[id].tsx  Pantalla de un documento
+src/lib/folders.ts         Carpetas (documents/folders.json)
 src/lib/documents.ts       Guardado en disco (expo-file-system)
 src/lib/scanner.ts         Llamada al escáner nativo
 src/lib/pdf.ts             Generar y compartir el PDF (expo-print, expo-sharing)

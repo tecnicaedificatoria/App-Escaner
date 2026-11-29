@@ -16,6 +16,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: theme.background },
         }}>
         <Stack.Screen name="index" options={{ title: 'Mis documentos' }} />
+        <Stack.Screen name="folder/[id]" options={{ title: 'Carpeta' }} />
         <Stack.Screen name="document/[id]" options={{ title: 'Documento' }} />
       </Stack>
     </>

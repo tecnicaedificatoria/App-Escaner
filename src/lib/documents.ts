@@ -9,6 +9,7 @@ import { compressPage } from './images';
  *   documents/<id>/meta.json   -> nombre, fecha y orden de páginas
  *   documents/<id>/<página>.jpg
  *   documents/<id>/<nombre>.pdf (se regenera al exportar)
+ *   documents/folders.json     -> lista de carpetas (ver folders.ts)
  */
 export type ScannedDocument = {
   id: string;
@@ -17,11 +18,13 @@ export type ScannedDocument = {
   updatedAt: string;
   /** Nombres de archivo de las páginas, en orden. */
   pages: string[];
+  /** Carpeta a la que pertenece; null o ausente = «Sin carpeta». */
+  folderId?: string | null;
 };
 
 const META_FILE = 'meta.json';
 
-function rootDir(): Directory {
+export function rootDir(): Directory {
   const dir = new Directory(Paths.document, 'documents');
   dir.create({ intermediates: true, idempotent: true });
   return dir;
@@ -31,7 +34,7 @@ function docDir(id: string): Directory {
   return new Directory(rootDir(), id);
 }
 
-function newId(): string {
+export function newId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
@@ -93,7 +96,10 @@ export function pageUri(doc: ScannedDocument, page: string): string {
   return new File(docDir(doc.id), page).uri;
 }
 
-export async function createDocument(imagePaths: string[]): Promise<ScannedDocument> {
+export async function createDocument(
+  imagePaths: string[],
+  folderId: string | null = null,
+): Promise<ScannedDocument> {
   const now = new Date();
   const id = newId();
   const dir = docDir(id);
@@ -105,6 +111,7 @@ export async function createDocument(imagePaths: string[]): Promise<ScannedDocum
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
     pages,
+    folderId,
   };
   writeMeta(doc);
   return doc;
@@ -143,6 +150,13 @@ export function renameDocument(doc: ScannedDocument, name: string): ScannedDocum
   const trimmed = name.trim();
   if (!trimmed || trimmed === doc.name) return doc;
   const updated = { ...doc, name: trimmed, updatedAt: new Date().toISOString() };
+  writeMeta(updated);
+  return updated;
+}
+
+export function moveDocument(doc: ScannedDocument, folderId: string | null): ScannedDocument {
+  if ((doc.folderId ?? null) === folderId) return doc;
+  const updated = { ...doc, folderId, updatedAt: new Date().toISOString() };
   writeMeta(updated);
   return updated;
 }

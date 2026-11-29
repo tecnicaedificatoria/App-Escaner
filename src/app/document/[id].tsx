@@ -5,16 +5,19 @@ import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../../components/Button';
+import { FolderPicker } from '../../components/FolderPicker';
 import {
   addPages,
   deleteDocument,
   getDocument,
+  moveDocument,
   movePage,
   pageUri,
   removePage,
   renameDocument,
   type ScannedDocument,
 } from '../../lib/documents';
+import { getFolder } from '../../lib/folders';
 import { sharePdf } from '../../lib/pdf';
 import { scanPages } from '../../lib/scanner';
 import { useTheme, type Theme } from '../../lib/theme';
@@ -29,6 +32,7 @@ export default function DocumentScreen() {
   const [doc, setDoc] = useState<ScannedDocument | null>(() => getDocument(id));
   const [name, setName] = useState(doc?.name ?? '');
   const [busy, setBusy] = useState<'scan' | 'pdf' | null>(null);
+  const [pickingFolder, setPickingFolder] = useState(false);
 
   if (!doc) {
     return (
@@ -37,6 +41,8 @@ export default function DocumentScreen() {
       </View>
     );
   }
+
+  const folderName = doc.folderId ? getFolder(doc.folderId)?.name : undefined;
 
   const commitName = () => {
     const updated = renameDocument(doc, name);
@@ -118,6 +124,19 @@ export default function DocumentScreen() {
                 { color: theme.text, backgroundColor: theme.card, borderColor: theme.border },
               ]}
             />
+            <Pressable
+              onPress={() => setPickingFolder(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.folderRow,
+                { backgroundColor: theme.card, borderColor: theme.border },
+                pressed && { opacity: 0.6 },
+              ]}>
+              <Text style={[styles.folderText, { color: theme.text }]} numberOfLines={1}>
+                📁 {folderName ?? 'Sin carpeta'}
+              </Text>
+              <Text style={[styles.folderAction, { color: theme.primary }]}>Mover</Text>
+            </Pressable>
           </View>
         }
         ListEmptyComponent={
@@ -151,6 +170,15 @@ export default function DocumentScreen() {
           disabled={busy !== null || doc.pages.length === 0}
         />
       </View>
+      <FolderPicker
+        visible={pickingFolder}
+        currentFolderId={doc.folderId ?? null}
+        onClose={() => setPickingFolder(false)}
+        onSelect={(folderId) => {
+          setDoc(moveDocument(doc, folderId));
+          setPickingFolder(false);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -207,6 +235,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
+  folderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginTop: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  folderText: { fontSize: 16, flex: 1 },
+  folderAction: { fontSize: 15, fontWeight: '600' },
   emptyText: { textAlign: 'center', marginTop: 32, fontSize: 15 },
   card: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   page: { width: '100%', aspectRatio: 1 / Math.SQRT2, backgroundColor: '#00000008' },

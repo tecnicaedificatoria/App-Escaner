@@ -1,121 +1,203 @@
-import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
-import {
-  createDocument,
-  listDocuments,
-  pageUri,
-  type ScannedDocument,
-} from '../lib/documents';
-import { scanPages } from '../lib/scanner';
+import { DocumentRow } from '../components/DocumentRow';
+import { FolderPicker } from '../components/FolderPicker';
+import { FolderRow } from '../components/FolderRow';
+import { NameDialog } from '../components/NameDialog';
+import { listDocuments, moveDocument, type ScannedDocument } from '../lib/documents';
+import { showFolderOptions } from '../lib/folderActions';
+import { createFolder, listFolders, renameFolder, type Folder } from '../lib/folders';
+import { normalize } from '../lib/search';
 import { useTheme } from '../lib/theme';
+import { useScan } from '../lib/useScan';
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('es-ES', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
+type Item =
+  | { type: 'header'; key: string; title: string }
+  | { type: 'folder'; key: string; folder: Folder; count: number }
+  | { type: 'document'; key: string; doc: ScannedDocument; folderName?: string };
 
 export default function DocumentsScreen() {
   const theme = useTheme();
   const [documents, setDocuments] = useState<ScannedDocument[]>([]);
-  const [scanning, setScanning] = useState(false);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [query, setQuery] = useState('');
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [renaming, setRenaming] = useState<Folder | null>(null);
+  const [moving, setMoving] = useState<ScannedDocument | null>(null);
+  const { scanning, scan } = useScan(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      setDocuments(listDocuments());
-    }, []),
-  );
+  const reload = useCallback(() => {
+    setDocuments(listDocuments());
+    setFolders(listFolders());
+  }, []);
 
-  const onScan = async () => {
-    setScanning(true);
-    try {
-      const images = await scanPages();
-      if (images.length === 0) return;
-      const doc = await createDocument(images);
-      router.push({ pathname: '/document/[id]', params: { id: doc.id } });
-    } catch (error) {
-      Alert.alert('No se pudo escanear', error instanceof Error ? error.message : String(error));
-    } finally {
-      setScanning(false);
+  useFocusEffect(reload);
+
+  const items = useMemo<Item[]>(() => {
+    const folderNames = new Map(folders.map((f) => [f.id, f.name]));
+    const search = normalize(query);
+
+    // Con búsqueda: documentos de todas las carpetas cuyo nombre coincide.
+    if (search) {
+      return documents
+        .filter((doc) => normalize(doc.name).includes(search))
+        .map((doc) => ({
+          type: 'document' as const,
+          key: doc.id,
+          doc,
+          folderName: doc.folderId ? folderNames.get(doc.folderId) : undefined,
+        }));
     }
-  };
+
+    // Sin búsqueda: carpetas arriba y documentos sin carpeta debajo.
+    // Un documento cuya carpeta ya no existe se muestra como «sin carpeta».
+    const loose = documents.filter((doc) => !doc.folderId || !folderNames.has(doc.folderId));
+    const result: Item[] = [];
+    if (folders.length > 0) {
+      result.push({ type: 'header', key: 'h-folders', title: 'Carpetas' });
+      for (const folder of folders) {
+        const count = documents.filter((doc) => doc.folderId === folder.id).length;
+        result.push({ type: 'folder', key: `f-${folder.id}`, folder, count });
+      }
+      if (loose.length > 0) result.push({ type: 'header', key: 'h-docs', title: 'Sin carpeta' });
+    }
+    for (const doc of loose) result.push({ type: 'document', key: doc.id, doc });
+    return result;
+  }, [documents, folders, query]);
+
+  const isEmpty = documents.length === 0 && folders.length === 0;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['bottom']}>
+      {!isEmpty && (
+        <View style={styles.searchBox}>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar documentos"
+            placeholderTextColor={theme.muted}
+            clearButtonMode="while-editing"
+            returnKeyType="search"
+            style={[
+              styles.search,
+              { color: theme.text, backgroundColor: theme.card, borderColor: theme.border },
+            ]}
+          />
+        </View>
+      )}
       <FlatList
-        data={documents}
-        keyExtractor={(doc) => doc.id}
-        contentContainerStyle={documents.length === 0 ? styles.emptyContainer : styles.list}
+        data={items}
+        keyExtractor={(item) => item.key}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={items.length === 0 ? styles.emptyContainer : styles.list}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>Aún no hay documentos</Text>
-            <Text style={[styles.emptyText, { color: theme.muted }]}>
-              Pulsa «Escanear documento» y enfoca el papel con la cámara. La app detecta los bordes
-              y lo recorta sola.
-            </Text>
+            {query ? (
+              <Text style={[styles.emptyText, { color: theme.muted }]}>
+                Ningún documento se llama así.
+              </Text>
+            ) : (
+              <>
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>Aún no hay documentos</Text>
+                <Text style={[styles.emptyText, { color: theme.muted }]}>
+                  Pulsa «Escanear» y enfoca el papel con la cámara. La app detecta los bordes y lo
+                  recorta sola.
+                </Text>
+              </>
+            )}
           </View>
         }
-        renderItem={({ item }) => (
-          <Pressable
-            onPress={() => router.push({ pathname: '/document/[id]', params: { id: item.id } })}
-            style={({ pressed }) => [
-              styles.row,
-              { backgroundColor: theme.card, borderColor: theme.border },
-              pressed && { opacity: 0.7 },
-            ]}>
-            {item.pages[0] ? (
-              <Image
-                source={{ uri: pageUri(item, item.pages[0]) }}
-                style={[styles.thumb, { borderColor: theme.border }]}
-                contentFit="cover"
+        renderItem={({ item }) => {
+          if (item.type === 'header') {
+            return <Text style={[styles.header, { color: theme.muted }]}>{item.title}</Text>;
+          }
+          if (item.type === 'folder') {
+            return (
+              <FolderRow
+                folder={item.folder}
+                count={item.count}
+                onPress={() =>
+                  router.push({ pathname: '/folder/[id]', params: { id: item.folder.id } })
+                }
+                onLongPress={() =>
+                  showFolderOptions(item.folder, {
+                    onRename: () => setRenaming(item.folder),
+                    onDeleted: reload,
+                  })
+                }
               />
-            ) : (
-              <View style={[styles.thumb, { borderColor: theme.border }]} />
-            )}
-            <View style={styles.rowText}>
-              <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>
-                {item.name}
-              </Text>
-              <Text style={[styles.meta, { color: theme.muted }]}>
-                {item.pages.length} {item.pages.length === 1 ? 'página' : 'páginas'} ·{' '}
-                {formatDate(item.updatedAt)}
-              </Text>
-            </View>
-          </Pressable>
-        )}
+            );
+          }
+          return (
+            <DocumentRow
+              doc={item.doc}
+              folderName={item.folderName}
+              onPress={() => router.push({ pathname: '/document/[id]', params: { id: item.doc.id } })}
+              onLongPress={() => setMoving(item.doc)}
+            />
+          );
+        }}
       />
       <View style={[styles.footer, { borderColor: theme.border, backgroundColor: theme.card }]}>
-        <Button title="Escanear documento" onPress={onScan} loading={scanning} />
+        <Button title="Nueva carpeta" variant="secondary" onPress={() => setNewFolderOpen(true)} />
+        <Button title="Escanear" onPress={scan} loading={scanning} />
       </View>
+
+      <NameDialog
+        visible={newFolderOpen}
+        title="Nueva carpeta"
+        confirmLabel="Crear"
+        onCancel={() => setNewFolderOpen(false)}
+        onConfirm={(name) => {
+          createFolder(name);
+          setNewFolderOpen(false);
+          reload();
+        }}
+      />
+      <NameDialog
+        visible={renaming !== null}
+        title="Renombrar carpeta"
+        initialValue={renaming?.name}
+        onCancel={() => setRenaming(null)}
+        onConfirm={(name) => {
+          if (renaming) renameFolder(renaming.id, name);
+          setRenaming(null);
+          reload();
+        }}
+      />
+      <FolderPicker
+        visible={moving !== null}
+        currentFolderId={moving?.folderId ?? null}
+        onClose={() => setMoving(null)}
+        onSelect={(folderId) => {
+          if (moving) moveDocument(moving, folderId);
+          setMoving(null);
+          reload();
+        }}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  searchBox: { paddingHorizontal: 16, paddingTop: 12 },
+  search: {
+    fontSize: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
   list: { padding: 16, gap: 12 },
+  header: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 4 },
   emptyContainer: { flexGrow: 1, justifyContent: 'center', padding: 32 },
   empty: { alignItems: 'center', gap: 8 },
   emptyTitle: { fontSize: 20, fontWeight: '600' },
   emptyText: { fontSize: 15, textAlign: 'center', lineHeight: 21 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  thumb: { width: 56, height: 74, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth },
-  rowText: { flex: 1, gap: 4 },
-  name: { fontSize: 16, fontWeight: '600' },
-  meta: { fontSize: 13 },
-  footer: { flexDirection: 'row', padding: 16, borderTopWidth: StyleSheet.hairlineWidth },
+  footer: { flexDirection: 'row', gap: 12, padding: 16, borderTopWidth: StyleSheet.hairlineWidth },
 });
