@@ -18,8 +18,8 @@ type Props = {
   folderName?: string;
   onPress: () => void;
   onLongPress?: () => void;
-  /** En modo selección se muestra una casilla a la derecha. */
-  selecting?: boolean;
+  /** Si se pasa, se muestra a la izquierda un círculo para seleccionar el documento. */
+  onToggleSelect?: () => void;
   selected?: boolean;
 };
 
@@ -28,7 +28,7 @@ export function DocumentRow({
   folderName,
   onPress,
   onLongPress,
-  selecting = false,
+  onToggleSelect,
   selected = false,
 }: Props) {
   const theme = useTheme();
@@ -42,13 +42,28 @@ export function DocumentRow({
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      accessibilityState={selecting ? { checked: selected } : undefined}
       style={({ pressed }) => [
         styles.row,
         { backgroundColor: theme.card, borderColor: selected ? theme.primary : theme.border },
         selected && styles.rowSelected,
         pressed && { opacity: 0.7 },
       ]}>
+      {onToggleSelect && (
+        <Pressable
+          onPress={onToggleSelect}
+          hitSlop={12}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: selected }}
+          accessibilityLabel={`Seleccionar ${doc.name}`}
+          style={[
+            styles.check,
+            selected
+              ? { backgroundColor: theme.primary, borderColor: theme.primary }
+              : { borderColor: theme.muted },
+          ]}>
+          {selected && <Text style={[styles.checkMark, { color: theme.onPrimary }]}>✓</Text>}
+        </Pressable>
+      )}
       {doc.pages[0] ? (
         <Image
           source={{ uri: pageUri(doc, doc.pages[0]) }}
@@ -66,17 +81,6 @@ export function DocumentRow({
           {details.join(' · ')}
         </Text>
       </View>
-      {selecting && (
-        <View
-          style={[
-            styles.check,
-            selected
-              ? { backgroundColor: theme.primary, borderColor: theme.primary }
-              : { borderColor: theme.muted },
-          ]}>
-          {selected && <Text style={[styles.checkMark, { color: theme.onPrimary }]}>✓</Text>}
-        </View>
-      )}
     </Pressable>
   );
 }

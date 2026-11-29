@@ -166,7 +166,7 @@ export default function DocumentsScreen() {
             <DocumentRow
               doc={item.doc}
               folderName={item.folderName}
-              selecting={selection.isSelecting}
+              onToggleSelect={() => selection.toggle(item.doc.id)}
               selected={selection.selected.includes(item.doc.id)}
               onPress={() =>
                 selection.isSelecting

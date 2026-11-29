@@ -74,14 +74,14 @@ export default function FolderScreen() {
         contentContainerStyle={documents.length === 0 ? styles.emptyContainer : styles.list}
         ListEmptyComponent={
           <Text style={[styles.emptyText, { color: theme.muted }]}>
-            Esta carpeta está vacía. Escanea aquí o mueve documentos seleccionándolos (mantenlos
-            pulsados).
+            Esta carpeta está vacía. Escanea aquí o mueve documentos marcando su círculo y
+            pulsando «Mover».
           </Text>
         }
         renderItem={({ item }) => (
           <DocumentRow
             doc={item}
-            selecting={selection.isSelecting}
+            onToggleSelect={() => selection.toggle(item.id)}
             selected={selection.selected.includes(item.id)}
             onPress={() =>
               selection.isSelecting
